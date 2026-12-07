@@ -40,7 +40,16 @@ export const normalizeCode = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g
 export const prettyCode = (s: string) => normalizeCode(s).replace(/(.{4})(?=.)/g, "$1-");
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
-const b64 = (bytes: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+/**
+ * In 32 KB slices: spreading a whole payload into fromCharCode passes one argument
+ * per byte, and past ~64 KB that overflows the stack (Safari first).
+ */
+const b64 = (bytes: ArrayBuffer | Uint8Array) => {
+  const all = new Uint8Array(bytes);
+  let binary = "";
+  for (let i = 0; i < all.length; i += 0x8000) binary += String.fromCharCode(...all.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
