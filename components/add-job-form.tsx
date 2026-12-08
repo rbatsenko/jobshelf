@@ -73,11 +73,11 @@ export default function AddJobForm({ onSave, onCancel }: { onSave: (job: NewJob)
           location: location || null,
         });
       }}
-      className={`${card} mb-6 p-6`}
+      className={`${card} mb-6 p-4 sm:p-5`}
     >
-      <h2 className="mb-5 text-xl font-semibold">Add a job</h2>
+      <h2 className="mb-4 text-lg font-semibold">Add a job</h2>
 
-      <div className="mb-5">
+      <div className="mb-4">
         <label className={label} htmlFor="new-link">
           Paste a link
         </label>
@@ -103,12 +103,12 @@ export default function AddJobForm({ onSave, onCancel }: { onSave: (job: NewJob)
             {reading ? "Reading…" : "Fill it in"}
           </button>
         </div>
-        <p className="mt-1.5 text-sm text-faint">
+        <p className="mt-1 text-sm text-faint">
           {note ?? "Most posting links fill themselves in. If this one doesn't, type it below."}
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className={label} htmlFor="new-company">Company</label>
           <input id="new-company" className={input} value={company} onChange={(e) => setCompany(e.target.value)} required />
@@ -140,10 +140,10 @@ export default function AddJobForm({ onSave, onCancel }: { onSave: (job: NewJob)
           <label className={label} htmlFor="new-stage">Stage</label>
           <StagePicker id="new-stage" value={status} onChange={setStatus} />
         </div>
-        <SalaryFields id="new-salary" value={salary} onChange={setSalary} />
+        <SalaryFields id="new-salary" value={salary} onChange={setSalary} className="sm:col-span-2 lg:col-span-3" />
       </div>
 
-      <div className="mt-6 flex gap-3">
+      <div className="mt-5 flex gap-3">
         <button type="submit" className={primaryButton}>Save job</button>
         <button type="button" onClick={onCancel} className={secondaryButton}>Cancel</button>
       </div>

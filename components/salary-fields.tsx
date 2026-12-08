@@ -46,9 +46,11 @@ type SalaryFieldsProps = {
   onChange: (draft: SalaryDraft) => void;
   /** Runs when a figure loses focus or a menu changes, with the draft as it now stands. */
   onCommit?: (draft: SalaryDraft) => void;
+  /** Grid placement in the form around it. */
+  className?: string;
 };
 
-export default function SalaryFields({ id, value, onChange, onCommit }: SalaryFieldsProps) {
+export default function SalaryFields({ id, value, onChange, onCommit, className = "sm:col-span-2" }: SalaryFieldsProps) {
   const pick = (patch: Partial<SalaryDraft>) => {
     const next = { ...value, ...patch };
     onChange(next);
@@ -73,7 +75,7 @@ export default function SalaryFields({ id, value, onChange, onCommit }: SalaryFi
     ? PERIODS
     : [...PERIODS, { value: value.period, label: `per ${value.period}` }];
   return (
-    <div className="sm:col-span-2">
+    <div className={className}>
       <label className={label} htmlFor={id}>Salary</label>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_7rem_9rem]">
         {figure("min", "From")}

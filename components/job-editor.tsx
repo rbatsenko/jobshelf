@@ -70,121 +70,118 @@ export default function JobEditor({ job, onChange, onDelete, onClose }: JobEdito
       }),
   });
 
-  const field = (key: TextKey, text: string, placeholder?: string) => (
-    <div>
+  const field = (key: TextKey, text: string, placeholder?: string, className?: string) => (
+    <div className={className}>
       <label className={label} htmlFor={`${id}-${key}`}>{text}</label>
       <input className={input} placeholder={placeholder} {...bind(key)} />
     </div>
   );
 
   return (
-    <div className="border-t border-line bg-sunken px-4 py-5 sm:px-5 sm:py-6">
-      <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {field("company", "Company")}
-            {field("title", "Role")}
-            {field("url", "Link")}
-            {field("location", "Location", "Remote, Berlin…")}
-            <div>
-              <label className={label} htmlFor={`${id}-scope`}>Where</label>
-              <ScopePicker
-                id={`${id}-scope`}
-                value={job.remote_scope}
-                onChange={(remote_scope) => remote_scope !== job.remote_scope && onChange({ remote_scope })}
-              />
-            </div>
-            <div>
-              <label className={label} htmlFor={`${id}-stage`}>Stage</label>
-              <StagePicker id={`${id}-stage`} value={job.status} onChange={(status) => onChange({ status })} />
-            </div>
-            <div>
-              <label className={label} htmlFor={`${id}-applied`}>Applied on</label>
-              <DatePicker
-                id={`${id}-applied`}
-                label="Applied on"
-                placeholder="Not yet"
-                value={toDay(job.applied_at)}
-                max={dayOf(new Date())}
-                onChange={(day) => day !== toDay(job.applied_at) && onChange({ applied_at: fromDay(day) })}
-              />
-            </div>
-            {field("next_action", "What's next", "Follow up on Friday")}
-            <SalaryFields id={`${id}-salary`} value={salary} onChange={setSalary} onCommit={saveSalary} />
-          </div>
-
-          <div>
-            <label className={label} htmlFor={`${id}-draft`}>Your message to them</label>
-            <textarea rows={9} className={textarea} placeholder="Write what you'll send." {...bind("draft")} />
-            {values.draft && <CopyButton text={values.draft} fieldId={`${id}-draft`} />}
-          </div>
+    <div className="border-t border-line bg-sunken px-4 py-4 sm:px-5">
+      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+        {field("company", "Company")}
+        {field("title", "Role")}
+        <div>
+          <label className={label} htmlFor={`${id}-stage`}>Stage</label>
+          <StagePicker id={`${id}-stage`} value={job.status} onChange={(status) => onChange({ status })} />
         </div>
+        <div>
+          <label className={label} htmlFor={`${id}-applied`}>Applied on</label>
+          <DatePicker
+            id={`${id}-applied`}
+            label="Applied on"
+            placeholder="Not yet"
+            value={toDay(job.applied_at)}
+            max={dayOf(new Date())}
+            onChange={(day) => day !== toDay(job.applied_at) && onChange({ applied_at: fromDay(day) })}
+          />
+        </div>
+        {field("url", "Link", undefined, "sm:col-span-2")}
+        {field("location", "Location", "Remote, Berlin…")}
+        <div>
+          <label className={label} htmlFor={`${id}-scope`}>Where</label>
+          <ScopePicker
+            id={`${id}-scope`}
+            value={job.remote_scope}
+            onChange={(remote_scope) => remote_scope !== job.remote_scope && onChange({ remote_scope })}
+          />
+        </div>
+        {field("next_action", "What's next", "Follow up on Friday", "sm:col-span-2")}
+        <SalaryFields id={`${id}-salary`} value={salary} onChange={setSalary} onCommit={saveSalary} />
+      </div>
 
-        <div className="space-y-4">
-          <div>
-            <label className={label} htmlFor={`${id}-notes`}>Notes</label>
-            <textarea rows={5} className={textarea} {...bind("notes")} />
-          </div>
+      <div className="mt-3 grid gap-x-4 gap-y-3 lg:grid-cols-2">
+        <div>
+          <label className={label} htmlFor={`${id}-draft`}>Your message to them</label>
+          <textarea rows={4} className={textarea} placeholder="Write what you'll send." {...bind("draft")} />
+          {values.draft && <CopyButton text={values.draft} fieldId={`${id}-draft`} />}
+        </div>
+        <div>
+          <label className={label} htmlFor={`${id}-notes`}>Notes</label>
+          <textarea rows={4} className={textarea} {...bind("notes")} />
+        </div>
+      </div>
 
-          {job.fit_reasons.length > 0 && (
-            <div className="rounded-field border border-line bg-raised p-4">
-              <p className="mb-2 text-sm font-medium text-soft">Scored {job.fit_score} when you added it</p>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-soft">
-                {job.fit_reasons.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+      {job.fit_reasons.length > 0 && (
+        <details className="group mt-3 text-sm text-soft">
+          <summary className="w-fit cursor-pointer select-none font-medium transition-colors hover:text-text">
+            Scored {job.fit_score} when you added it
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {job.fit_reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </details>
+      )}
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => onChange({ starred: !job.starred })}
-              aria-pressed={job.starred}
-              // 2px less on the icon side, which otherwise looks wider than the text side.
-              className={`h-11 whitespace-nowrap rounded-field border ps-3.5 pe-4 text-base font-medium ${buttonMotion} ${
-                job.starred
-                  ? "border-transparent bg-brand-soft text-brand"
-                  : "border-line text-soft hover:bg-sunken hover:text-text"
-              }`}
-            >
-              <Swap
-                on={job.starred}
-                off={{ icon: <StarIcon filled={false} />, label: "Star" }}
-                active={{ icon: <StarIcon filled />, label: "Starred" }}
-              />
-            </button>
-            {job.url && (
-              <a href={job.url} target="_blank" rel="noopener" className={`${secondaryButton} flex items-center`}>
-                Open posting
-              </a>
-            )}
-            <button onClick={onClose} className={secondaryButton}>Close</button>
-          </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+        <button
+          onClick={() => onChange({ starred: !job.starred })}
+          aria-pressed={job.starred}
+          // 2px less on the icon side, which otherwise looks wider than the text side.
+          className={`h-11 whitespace-nowrap rounded-field border ps-3.5 pe-4 text-base font-medium ${buttonMotion} ${
+            job.starred
+              ? "border-transparent bg-brand-soft text-brand"
+              : "border-line text-soft hover:bg-raised hover:text-text"
+          }`}
+        >
+          <Swap
+            on={job.starred}
+            off={{ icon: <StarIcon filled={false} />, label: "Star" }}
+            active={{ icon: <StarIcon filled />, label: "Starred" }}
+          />
+        </button>
+        {job.url && (
+          <a href={job.url} target="_blank" rel="noopener" className={`${secondaryButton} flex items-center`}>
+            Open posting
+          </a>
+        )}
+        <button onClick={onClose} className={secondaryButton}>Close</button>
 
-          <div className="border-t border-line pt-4">
-            {confirming ? (
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-soft">Remove this job?</span>
-                <button onClick={onDelete} className={`h-9 rounded-md bg-closed px-3 text-sm font-semibold text-white hover:brightness-110 ${buttonMotion}`}>
-                  Remove
-                </button>
-                <button
-                  onClick={() => setConfirming(false)}
-                  className={`h-9 rounded-md border border-line px-3 text-sm text-soft hover:bg-raised hover:text-text ${buttonMotion}`}
-                >
-                  Keep
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setConfirming(true)}
-                className="text-sm text-faint underline-offset-4 transition-colors hover:text-closed hover:underline"
-              >
-                Remove this job
+        <div className="ms-auto">
+          {confirming ? (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-soft">Remove this job?</span>
+              <button onClick={onDelete} className={`h-9 rounded-md bg-closed px-3 text-sm font-semibold text-white hover:brightness-110 ${buttonMotion}`}>
+                Remove
               </button>
-            )}
-          </div>
+              <button
+                onClick={() => setConfirming(false)}
+                className={`h-9 rounded-md border border-line px-3 text-sm text-soft hover:bg-raised hover:text-text ${buttonMotion}`}
+              >
+                Keep
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirming(true)}
+              className="text-sm text-faint underline-offset-4 transition-colors hover:text-closed hover:underline"
+            >
+              Remove this job
+            </button>
+          )}
         </div>
       </div>
     </div>
