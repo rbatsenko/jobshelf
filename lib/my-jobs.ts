@@ -197,8 +197,38 @@ export function updateMyJob(id: string, patch: Partial<MyJob>) {
 }
 
 export function removeMyJob(id: string) {
+  removeMyJobs([id]);
+}
+
+/**
+ * Changes several jobs in one write. Returns what each changed field held before,
+ * so the change can be put back with another call.
+ */
+export function patchMyJobs(patches: Record<string, Partial<MyJob>>) {
+  const before: Record<string, Partial<MyJob>> = {};
+  const jobs = read().map((job) => {
+    const patch = patches[job.id];
+    if (!patch) return job;
+    // Same rule as one at a time: moving to applied stamps today if there was no date.
+    const stampApplied = patch.status === "applied" && !job.applied_at && !("applied_at" in patch);
+    const next = { ...patch, ...(stampApplied && { applied_at: now() }) };
+    // A stage change also keeps the old applied date, so putting it back never stamps a new one.
+    const keys = new Set([...Object.keys(next), ...("status" in next ? ["applied_at"] : [])]);
+    before[job.id] = Object.fromEntries([...keys].map((k) => [k, job[k as keyof MyJob]]));
+    return { ...job, ...next, id: job.id, updated_at: now() };
+  });
+  write(jobs);
+  return before;
+}
+
+export function removeMyJobs(ids: string[]) {
   const { jobs, removed } = readDoc();
-  write(jobs.filter((j) => j.id !== id), { ...removed, [id]: now() });
+  const gone = new Set(ids);
+  const at = now();
+  write(
+    jobs.filter((j) => !gone.has(j.id)),
+    { ...removed, ...Object.fromEntries(ids.map((id) => [id, at])) },
+  );
 }
 
 // ---------------------------------------------------------------- import / export

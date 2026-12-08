@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AddJobForm from "@/components/add-job-form";
+import BulkBar from "@/components/bulk-bar";
 import FeatureTip from "@/components/feature-tip";
 import { stageLabel } from "@/components/bits";
 import JobEditor from "@/components/job-editor";
@@ -12,7 +13,7 @@ import SavingHelp from "@/components/saving-help";
 import Select from "@/components/select";
 import SyncPanel from "@/components/sync-panel";
 import { buttonMotion, card, primaryButton } from "@/components/styles";
-import { STATUSES } from "@/lib/types";
+import { STATUSES, type Status } from "@/lib/types";
 import {
   SORTS,
   SORT_LABEL,
@@ -20,6 +21,8 @@ import {
   copyForAssistant,
   exportMyJobs,
   importMyJobs,
+  patchMyJobs,
+  removeMyJobs,
   listMyJobs,
   removeMyJob,
   sortMyJobs,
@@ -30,7 +33,10 @@ import {
 } from "@/lib/my-jobs";
 import { push, readSync, syncAvailable, syncNow, type SyncState } from "@/lib/sync";
 
-type Message = { tone: "ok" | "error"; text: string } | null;
+type Message = { tone: "ok" | "error"; text: string; undo?: () => void } | null;
+
+/** Settled one way or the other. The default view leaves these out so the list stays about what's live. */
+const DONE: Status[] = ["rejected", "archived"];
 
 const toolbarButton = `h-11 flex-1 whitespace-nowrap rounded-field border border-line px-3 text-[0.9375rem] font-medium text-soft hover:bg-sunken hover:text-text sm:flex-none sm:px-4 sm:text-base ${buttonMotion}`;
 
@@ -68,7 +74,8 @@ export default function MyJobsPage() {
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sort, setSort] = useState<SortKey>("progress");
   const [q, setQ] = useState("");
-  const [stage, setStage] = useState("all");
+  const [stage, setStage] = useState("active");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<Message>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -116,14 +123,14 @@ export default function MyJobsPage() {
   }
 
   /** Applies a change, re-reads the list, and mirrors it to SQLite when running locally. */
-  function sync(change?: () => void, removed?: string) {
+  function sync(change?: () => void, removed?: string | string[]) {
     try {
       change?.();
       const next = listMyJobs();
       setJobs(next);
       const json = { headers: { "Content-Type": "application/json" } };
       fetch("/api/my-jobs", { method: "POST", ...json, body: JSON.stringify({ jobs: next }) }).catch(() => {});
-      if (removed) fetch("/api/my-jobs", { method: "DELETE", ...json, body: JSON.stringify({ ids: [removed] }) }).catch(() => {});
+      if (removed) fetch("/api/my-jobs", { method: "DELETE", ...json, body: JSON.stringify({ ids: [removed].flat() }) }).catch(() => {});
       schedulePush();
     } catch (e) {
       setMessage({ tone: "error", text: e instanceof Error ? e.message : String(e) });
@@ -153,12 +160,56 @@ export default function MyJobsPage() {
   const shown = sortMyJobs(
     jobs.filter(
       (j) =>
-        (stage === "all" || j.status === stage) &&
+        (stage === "all" || (stage === "active" ? !DONE.includes(j.status) : j.status === stage)) &&
         (!needle || `${j.company} ${j.title} ${j.location ?? ""}`.toLowerCase().includes(needle)),
     ),
     sort,
   );
-  const filtering = needle !== "" || stage !== "all";
+  const settled = jobs.filter((j) => DONE.includes(j.status)).length;
+
+  // Only what's showing counts, so a filter change never leaves hidden jobs selected.
+  const picked = shown.filter((j) => selected.has(j.id));
+  const allPicked = shown.length > 0 && picked.length === shown.length;
+  const select = (ids: string[], on: boolean) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      for (const id of ids) on ? next.add(id) : next.delete(id);
+      return next;
+    });
+  const clearSelection = () => setSelected(new Set());
+
+  useEffect(() => {
+    if (!picked.length) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && clearSelection();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picked.length]);
+
+  function moveSelected(status: Status) {
+    const ids = picked.map((j) => j.id);
+    let before: Record<string, Partial<MyJob>> = {};
+    sync(() => {
+      before = patchMyJobs(Object.fromEntries(ids.map((id) => [id, { status }])));
+    });
+    clearSelection();
+    if (!Object.keys(before).length) return; // The write failed; sync already said so.
+    setMessage({
+      tone: "ok",
+      text: status === "archived" ? `Archived ${plural(ids.length, "job")}.` : `Moved ${plural(ids.length, "job")} to ${stageLabel(status)}.`,
+      undo: () => {
+        sync(() => patchMyJobs(before));
+        setMessage(null);
+      },
+    });
+  }
+
+  function removeSelected() {
+    const ids = picked.map((j) => j.id);
+    sync(() => removeMyJobs(ids), ids);
+    clearSelection();
+    if (openId && ids.includes(openId)) setOpenId(null);
+    setMessage({ tone: "ok", text: `Removed ${plural(ids.length, "job")}.` });
+  }
 
   const applied = jobs.filter((j) => j.status === "applied").length;
   const interviewing = jobs.filter((j) => j.status === "interviewing").length;
@@ -251,7 +302,7 @@ export default function MyJobsPage() {
 
       {!showHelp && !showSync && jobs.length > 0 && (
         <div className="mb-5 space-y-4">
-          {jobs.length > 1 && (
+          {(jobs.length > 1 || settled > 0) && (
             <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
               <SearchField
                 value={q}
@@ -266,8 +317,9 @@ export default function MyJobsPage() {
                 value={stage}
                 onChange={setStage}
                 options={[
+                  { value: "active", label: "Active" },
                   { value: "all", label: "All stages" },
-                  ...STATUSES.map((s) => ({ value: s, label: stageLabel(s) })),
+                  ...STATUSES.map((s) => ({ value: s, label: stageLabel(s), group: "Stage" })),
                 ]}
               />
               <Select
@@ -277,9 +329,10 @@ export default function MyJobsPage() {
                 onChange={(v) => setSort(v as SortKey)}
                 options={SORTS.map((k) => ({ value: k, label: SORT_LABEL[k] }))}
               />
-              {filtering && (
+              {shown.length !== jobs.length && (
                 <span className="col-span-2 text-sm text-faint sm:ml-auto">
                   {shown.length} of {jobs.length}
+                  {stage === "active" && !needle && ` · ${settled} rejected or archived hidden`}
                 </span>
               )}
             </div>
@@ -292,14 +345,21 @@ export default function MyJobsPage() {
       )}
 
       {message && (
-        <p
-          role="status"
-          className={`mb-5 rounded-field border px-4 py-3 text-base ${
+        <div
+          className={`mb-5 flex items-center gap-3 rounded-field border px-4 py-3 text-base ${
             message.tone === "ok" ? "border-brand/40 bg-brand-soft text-brand" : "border-closed/40 bg-closed/10 text-closed"
           }`}
         >
-          {message.text}
-        </p>
+          <p role="status" className="flex-1">{message.text}</p>
+          {message.undo && (
+            <button
+              onClick={message.undo}
+              className={`-my-1.5 h-9 rounded-md px-3 text-sm font-semibold underline-offset-4 hover:underline ${buttonMotion}`}
+            >
+              Undo
+            </button>
+          )}
+        </div>
       )}
 
       {adding && (
@@ -333,15 +393,29 @@ export default function MyJobsPage() {
       )}
 
       {jobs.length > 0 && (
-        <ul className={`${card} overflow-hidden`}>
+        // Room under the list, so the bulk bar never covers the last row.
+        <ul className={`${card} overflow-hidden ${picked.length ? "mb-28 sm:mb-20" : ""}`}>
           {shown.length > 0 && (
-            <li aria-hidden>
-              <JobTableHeader />
+            <li>
+              <JobTableHeader
+                select={{
+                  checked: allPicked,
+                  mixed: picked.length > 0 && !allPicked,
+                  onChange: (on) => select(shown.map((j) => j.id), on),
+                  label: "Select all shown jobs",
+                }}
+              />
             </li>
           )}
           {shown.map((job, i) => (
             <li key={job.id} className={i ? "border-t border-line" : ""}>
-              <JobRow job={job} open={openId === job.id} onToggle={() => setOpenId(openId === job.id ? null : job.id)} />
+              <JobRow
+                job={job}
+                open={openId === job.id}
+                onToggle={() => setOpenId(openId === job.id ? null : job.id)}
+                selected={selected.has(job.id)}
+                onSelect={(on) => select([job.id], on)}
+              />
 
               {openId === job.id && (
                 <JobEditor
@@ -354,9 +428,24 @@ export default function MyJobsPage() {
             </li>
           ))}
           {!shown.length && (
-            <li className="p-10 text-center text-base text-soft">Nothing matches. Clear the search or pick another stage.</li>
+            <li className="p-10 text-center text-base text-soft">
+              {stage === "active" && !needle
+                ? "Everything here is rejected or archived. Pick All stages to see it."
+                : "Nothing matches. Clear the search or pick another stage."}
+            </li>
           )}
         </ul>
+      )}
+
+      {picked.length > 0 && (
+        <BulkBar
+          count={picked.length}
+          total={shown.length}
+          onSelectAll={() => select(shown.map((j) => j.id), true)}
+          onClear={clearSelection}
+          onStage={moveSelected}
+          onRemove={removeSelected}
+        />
       )}
     </main>
   );

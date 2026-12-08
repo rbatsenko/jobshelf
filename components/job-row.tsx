@@ -4,31 +4,66 @@ import type { MyJob } from "@/lib/my-jobs";
 
 /**
  * One template for the header and every row, so the columns line up down the list:
- * star, company, role, stage, where, salary, applied, next step.
+ * star, company, role, stage, where, salary, applied, next step. The checkbox strip
+ * sits to the left of it.
  */
 const columns =
-  "grid-cols-[1rem_minmax(7rem,1fr)_minmax(9rem,1.6fr)_9rem_8.5rem_8rem_7rem_minmax(8rem,1.3fr)] items-center gap-x-3 px-5";
+  "grid-cols-[1rem_minmax(7rem,1fr)_minmax(9rem,1.6fr)_9rem_8.5rem_8rem_7rem_minmax(8rem,1.3fr)] items-center gap-x-3 pr-5";
+
+type Check = { checked: boolean; onChange: (checked: boolean) => void; label: string; mixed?: boolean };
+
+/** The strip at a row's left edge. All of it toggles the box, so the target isn't just 16px. */
+function SelectStrip({ checked, onChange, label, mixed = false, className }: Check & { className: string }) {
+  return (
+    <label className={`flex w-10 shrink-0 cursor-pointer justify-center self-stretch ${className}`}>
+      <input
+        type="checkbox"
+        checked={checked}
+        ref={(el) => {
+          if (el) el.indeterminate = mixed;
+        }}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={label}
+        className="size-4 cursor-pointer accent-brand"
+      />
+    </label>
+  );
+}
 
 const none = <span className="text-faint">—</span>;
 
-/** Column names for the wide layout. Phones get labelled lines instead, so it hides there. */
-export function JobTableHeader() {
+/** Column names and select-all for the wide layout. Phones get labelled lines instead, so it hides there. */
+export function JobTableHeader({ select }: { select: Check }) {
   return (
-    <div aria-hidden className={`hidden ${columns} border-b border-line bg-sunken py-2.5 text-xs font-medium text-faint xl:grid`}>
-      <span />
-      <span>Company</span>
-      <span>Role</span>
-      <span>Stage</span>
-      <span>Where</span>
-      <span className="text-right">Salary</span>
-      <span className="pl-4">Applied</span>
-      <span>Next step</span>
+    <div className="hidden border-b border-line bg-sunken xl:flex">
+      <SelectStrip {...select} className="items-center" />
+      <div aria-hidden className={`grid flex-1 ${columns} py-2.5 text-xs font-medium text-faint`}>
+        <span />
+        <span>Company</span>
+        <span>Role</span>
+        <span>Stage</span>
+        <span>Where</span>
+        <span className="text-right">Salary</span>
+        <span className="pl-4">Applied</span>
+        <span>Next step</span>
+      </div>
     </div>
   );
 }
 
-/** A job as one line of the table on wide screens, or two or three short lines on narrow ones. Toggles its editor. */
-export function JobRow({ job, open, onToggle }: { job: MyJob; open: boolean; onToggle: () => void }) {
+type JobRowProps = {
+  job: MyJob;
+  open: boolean;
+  onToggle: () => void;
+  selected: boolean;
+  onSelect: (selected: boolean) => void;
+};
+
+/**
+ * A job as one line of the table on wide screens, or two or three short lines on
+ * narrow ones. The row opens its editor; the strip beside it selects it.
+ */
+export function JobRow({ job, open, onToggle, selected, onSelect }: JobRowProps) {
   const salary = money(job);
   const applied = sinceLabel(job.applied_at);
   const scope = job.remote_scope && job.remote_scope !== "unknown" ? job.remote_scope : null;
@@ -41,47 +76,55 @@ export function JobRow({ job, open, onToggle }: { job: MyJob; open: boolean; onT
   );
 
   return (
-    <button
-      data-row
-      onClick={onToggle}
-      aria-expanded={open}
-      className={`block w-full text-left text-sm transition-[background-color] duration-100 hover:bg-sunken ${open ? "bg-sunken" : ""}`}
+    <div
+      className={`flex transition-[background-color] duration-100 ${
+        selected ? "bg-brand-soft" : open ? "bg-sunken" : "hover:bg-sunken"
+      }`}
     >
-      <span className="flex items-start justify-between gap-3 px-4 py-3 xl:hidden">
-        <span className="min-w-0">
-          <span className="flex items-baseline gap-1.5">
-            {star}
-            <span className="line-clamp-2 text-base font-semibold leading-snug">{job.title}</span>
+      {/* 15px lines the box up with the title's first line on narrow screens. */}
+      <SelectStrip
+        checked={selected}
+        onChange={onSelect}
+        label={`Select ${job.title} at ${job.company}`}
+        className="items-start pt-[15px] xl:items-center xl:pt-0"
+      />
+      <button data-row onClick={onToggle} aria-expanded={open} className="block min-w-0 flex-1 text-left text-sm">
+        <span className="flex items-start justify-between gap-3 py-3 pr-4 xl:hidden">
+          <span className="min-w-0">
+            <span className="flex items-baseline gap-1.5">
+              {star}
+              <span className="line-clamp-2 text-base font-semibold leading-snug">{job.title}</span>
+            </span>
+            {/* Wraps rather than truncates, since the salary and date sit last and would be cut first; only between values. */}
+            <span className="mt-0.5 block text-soft">
+              {[job.company, where, salary, applied && `applied ${applied}`]
+                .filter(Boolean)
+                .map((part, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && " · "}
+                    <span className="whitespace-nowrap">{part}</span>
+                  </Fragment>
+                ))}
+            </span>
+            {job.next_action && <span className="mt-1 line-clamp-2 text-text">Next: {job.next_action}</span>}
           </span>
-          {/* Wraps rather than truncates, since the salary and date sit last and would be cut first; only between values. */}
-          <span className="mt-0.5 block text-soft">
-            {[job.company, where, salary, applied && `applied ${applied}`]
-              .filter(Boolean)
-              .map((part, i) => (
-                <Fragment key={i}>
-                  {i > 0 && " · "}
-                  <span className="whitespace-nowrap">{part}</span>
-                </Fragment>
-              ))}
-          </span>
-          {job.next_action && <span className="mt-1 line-clamp-2 text-text">Next: {job.next_action}</span>}
+          <StageBar status={job.status} className="flex shrink-0 flex-col-reverse items-end gap-1.5 pt-0.5" />
         </span>
-        <StageBar status={job.status} className="flex shrink-0 flex-col-reverse items-end gap-1.5 pt-0.5" />
-      </span>
 
-      <span className={`hidden ${columns} py-3 xl:grid`}>
-        <span>{star}</span>
-        <span className="truncate font-medium text-text" title={job.company}>{job.company}</span>
-        <span className="truncate text-text" title={job.title}>{job.title}</span>
-        <StageBar status={job.status} />
-        <span className={`truncate ${scope === "us" ? "text-faint" : "text-soft"}`} title={job.location ?? undefined}>
-          {where ?? none}
+        <span className={`hidden ${columns} py-3 xl:grid`}>
+          <span>{star}</span>
+          <span className="truncate font-medium text-text" title={job.company}>{job.company}</span>
+          <span className="truncate text-text" title={job.title}>{job.title}</span>
+          <StageBar status={job.status} />
+          <span className={`truncate ${scope === "us" ? "text-faint" : "text-soft"}`} title={job.location ?? undefined}>
+            {where ?? none}
+          </span>
+          <span className="truncate text-right font-medium tabular-nums text-text" title={salary ?? undefined}>{salary ?? none}</span>
+          {/* Extra room, or a right-aligned salary reads as part of the date beside it. */}
+          <span className="truncate pl-4 text-soft">{applied ?? none}</span>
+          <span className="truncate text-text" title={job.next_action ?? undefined}>{job.next_action ?? none}</span>
         </span>
-        <span className="truncate text-right font-medium tabular-nums text-text" title={salary ?? undefined}>{salary ?? none}</span>
-        {/* Extra room, or a right-aligned salary reads as part of the date beside it. */}
-        <span className="truncate pl-4 text-soft">{applied ?? none}</span>
-        <span className="truncate text-text" title={job.next_action ?? undefined}>{job.next_action ?? none}</span>
-      </span>
-    </button>
+      </button>
+    </div>
   );
 }

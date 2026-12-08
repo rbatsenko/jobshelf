@@ -24,8 +24,16 @@ type SelectProps = {
   id?: string;
   /** Which edge the menu lines up with. Use "end" near the right side of the screen. */
   align?: "start" | "end";
+  /** Which way the menu opens. Use "up" near the bottom of the screen. */
+  side?: "down" | "up";
   /** Match text inputs inside forms instead of controls on the page background. */
   inset?: boolean;
+};
+
+/** The corner the menu grows out of, which is the one touching the trigger. */
+const ORIGIN = {
+  down: { start: "[--pop-origin:top_left]", end: "[--pop-origin:top_right]" },
+  up: { start: "[--pop-origin:bottom_left]", end: "[--pop-origin:bottom_right]" },
 };
 
 /** A styled select following the ARIA combobox pattern, with keyboard support and type-ahead. */
@@ -38,6 +46,7 @@ export default function Select({
   className = "",
   id,
   align = "start",
+  side = "down",
   inset = false,
 }: SelectProps) {
   const reactId = useId();
@@ -191,7 +200,9 @@ export default function Select({
 
       {open && (
         <div
-          className={`pop absolute ${align === "end" ? "right-0 [--pop-origin:top_right]" : "left-0"} top-[calc(100%+4px)] z-50 w-full min-w-[14rem] overflow-hidden rounded-card border border-line bg-raised shadow-[var(--shadow)]`}
+          className={`pop absolute ${align === "end" ? "right-0" : "left-0"} ${
+            side === "up" ? "bottom-[calc(100%+4px)]" : "top-[calc(100%+4px)]"
+          } ${ORIGIN[side][align]} z-50 w-full min-w-[14rem] overflow-hidden rounded-card border border-line bg-raised shadow-[var(--shadow)]`}
         >
           {withSearch && (
             <div className="border-b border-line p-2">
