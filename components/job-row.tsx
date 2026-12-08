@@ -12,20 +12,45 @@ const columns =
 
 type Check = { checked: boolean; onChange: (checked: boolean) => void; label: string; mixed?: boolean };
 
-/** The strip at a row's left edge. All of it toggles the box, so the target isn't just 16px. */
+/** The strip at a row's left edge. All of it toggles the box, so the target isn't just 18px. */
 function SelectStrip({ checked, onChange, label, mixed = false, className }: Check & { className: string }) {
   return (
-    <label className={`flex w-10 shrink-0 cursor-pointer justify-center self-stretch ${className}`}>
-      <input
-        type="checkbox"
-        checked={checked}
-        ref={(el) => {
-          if (el) el.indeterminate = mixed;
-        }}
-        onChange={(e) => onChange(e.target.checked)}
-        aria-label={label}
-        className="size-4 cursor-pointer accent-brand"
-      />
+    <label className={`group flex w-10 shrink-0 cursor-pointer justify-center self-stretch ${className}`}>
+      <span className="relative flex size-[18px] transition-[scale] duration-150 ease-out motion-safe:group-active:scale-90">
+        <input
+          type="checkbox"
+          checked={checked}
+          ref={(el) => {
+            if (el) el.indeterminate = mixed;
+          }}
+          onChange={(e) => onChange(e.target.checked)}
+          aria-label={label}
+          className="peer size-full cursor-pointer appearance-none rounded-[5px] border-[1.5px] border-line-strong bg-bg transition-[background-color,border-color] duration-150 group-hover:border-faint checked:border-brand checked:bg-brand group-hover:checked:border-brand indeterminate:border-brand indeterminate:bg-brand group-hover:indeterminate:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        />
+        {/* The tick draws itself in; the dash is for a header with only some rows picked. */}
+        <svg
+          aria-hidden
+          viewBox="0 0 18 18"
+          className="pointer-events-none absolute inset-0 text-brand-text [--draw:12] peer-checked:[--draw:0]"
+        >
+          <path
+            d="M5 9.4l2.6 2.6L13 6.6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="[stroke-dasharray:12] [stroke-dashoffset:var(--draw)] motion-safe:transition-[stroke-dashoffset] motion-safe:duration-200 motion-safe:ease-out"
+          />
+        </svg>
+        <svg
+          aria-hidden
+          viewBox="0 0 18 18"
+          className="pointer-events-none absolute inset-0 text-brand-text opacity-0 peer-indeterminate:opacity-100"
+        >
+          <path d="M5.5 9h7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </span>
     </label>
   );
 }
@@ -86,7 +111,7 @@ export function JobRow({ job, open, onToggle, selected, onSelect }: JobRowProps)
         checked={selected}
         onChange={onSelect}
         label={`Select ${job.title} at ${job.company}`}
-        className="items-start pt-[15px] xl:items-center xl:pt-0"
+        className="items-start pt-[14px] xl:items-center xl:pt-0"
       />
       <button data-row onClick={onToggle} aria-expanded={open} className="block min-w-0 flex-1 text-left text-sm">
         <span className="flex items-start justify-between gap-3 py-3 pr-4 xl:hidden">
