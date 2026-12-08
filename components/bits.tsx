@@ -47,19 +47,22 @@ export function StarIcon({ filled, className = "size-4" }: { filled: boolean; cl
   );
 }
 
-/** Progress plus a word, so the stage reads without relying on colour. */
-export function StageBar({ status }: { status: Status }) {
+/**
+ * Progress as six dots plus a word, so the stage reads without relying on colour.
+ * Small enough to sit in a table cell; className lays the two out.
+ */
+export function StageBar({ status, className = "flex items-center gap-2" }: { status: Status; className?: string }) {
   const style = TONE_STYLE[TONE[status]];
   const filled = PIPELINE.indexOf(status) + 1;
 
   return (
-    <span className="flex items-center gap-2.5">
+    <span className={className}>
       <span className="flex gap-[3px]" aria-hidden>
         {PIPELINE.map((stage, i) => (
-          <span key={stage} className={`h-1.5 w-4 rounded-full ${i < filled ? style.bar : "bg-line"}`} />
+          <span key={stage} className={`size-1.5 rounded-full ${i < filled ? style.bar : "bg-line-strong"}`} />
         ))}
       </span>
-      <span className={`text-sm font-medium ${style.text}`}>{stageLabel(status)}</span>
+      <span className={`whitespace-nowrap text-sm font-medium ${style.text}`}>{stageLabel(status)}</span>
     </span>
   );
 }

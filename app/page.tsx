@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AddJobForm from "@/components/add-job-form";
 import FeatureTip from "@/components/feature-tip";
-import { JobTags, Salary, ScopeTag, StageBar, StarIcon, sinceLabel, stageLabel } from "@/components/bits";
+import { stageLabel } from "@/components/bits";
 import JobEditor from "@/components/job-editor";
+import { JobRow, JobTableHeader } from "@/components/job-row";
 import SearchField from "@/components/search-field";
 import SavingHelp from "@/components/saving-help";
 import Select from "@/components/select";
@@ -333,36 +334,14 @@ export default function MyJobsPage() {
 
       {jobs.length > 0 && (
         <ul className={`${card} overflow-hidden`}>
+          {shown.length > 0 && (
+            <li aria-hidden>
+              <JobTableHeader />
+            </li>
+          )}
           {shown.map((job, i) => (
             <li key={job.id} className={i ? "border-t border-line" : ""}>
-              <button
-                onClick={() => setOpenId(openId === job.id ? null : job.id)}
-                aria-expanded={openId === job.id}
-                className="flex w-full flex-col items-start gap-2.5 px-4 py-4 text-left transition-[background-color] duration-100 hover:bg-sunken sm:flex-row sm:items-center sm:gap-5 sm:px-5"
-              >
-                <span className="w-full min-w-0 flex-1">
-                  <span className="block text-lg font-semibold leading-snug">
-                    {job.starred && (
-                      <span className="mr-2 inline-flex align-[-0.125em] text-brand">
-                        <StarIcon filled />
-                        <span className="sr-only">Starred: </span>
-                      </span>
-                    )}
-                    {job.title}
-                  </span>
-                  <span className="mt-0.5 block truncate text-base text-text">{job.company}</span>
-                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-faint">
-                    <JobTags title={job.title} />
-                    {job.remote_scope && job.remote_scope !== "unknown" && (
-                      <ScopeTag scope={job.remote_scope} location={job.location} />
-                    )}
-                    <Salary job={job} />
-                    {job.applied_at && <span>applied {sinceLabel(job.applied_at)}</span>}
-                    {job.next_action && <span className="text-brand">next: {job.next_action}</span>}
-                  </span>
-                </span>
-                <StageBar status={job.status} />
-              </button>
+              <JobRow job={job} open={openId === job.id} onToggle={() => setOpenId(openId === job.id ? null : job.id)} />
 
               {openId === job.id && (
                 <JobEditor
